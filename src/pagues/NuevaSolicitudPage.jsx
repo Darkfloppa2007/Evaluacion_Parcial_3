@@ -1,6 +1,7 @@
 import{ useState } from "react";
 import { useNavigate } from "react-router";
 import { validarSolicitud } from "../utils/Solicitudes";
+
 function NuevaSolicitudPage({onAgregar}){
     const [candidato, setCandidato] = useState("");
     const [cargo, setCargo] = useState("");
@@ -10,13 +11,10 @@ function NuevaSolicitudPage({onAgregar}){
     const guardar = (e) => {
         e.preventDefault();
 
-        if(!validarSolicitud(candidato, cargo)){
-            setError("Todos los campos son obligatorios");
+        if(!candidato.trim() || !cargo.trim()){
+            setError("Complete todos los campos");
             return;
         }
-
-        onAgregar({candidato, cargo, estado: "Pendiente"});
-
         navigate("/solicitudes");
     };
 
@@ -36,9 +34,9 @@ function NuevaSolicitudPage({onAgregar}){
                 value={cargo}
                 onChange={(e) => setCargo(e.target.value)}
                 />
-                {error && <div className="text-danger">{error}</div>}
+                {error && <div className="alert alert-danger">{error}</div>}
 
-                <button type="submit" className="btn btn-primary">
+                <button className="btn btn-primary">
                     Guardar Solicitud
                 </button>
             </form>

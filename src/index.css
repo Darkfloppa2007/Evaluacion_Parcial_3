@@ -1,58 +1,46 @@
-*{
-  box-sizing: border-box;
-}
-body{
-  margin: 0;
-  font-family: Arial, sans-serif;
-  background: #f5f6f8;
-  color: #212529;
-}
+@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap");
 
-.container{
-  max-width: 1000px;
-  margin: auto;
-  padding: 40px 20px;
-
+:root {
+  --bg-app: #f4f6f9;
+  --surface-card: #ffffff;
+  --border-subtle: #e5e9f0;
+  --text-main: #1e293b;
+  --text-muted-custom: #64748b;
+  --accent-primary: #1d4ed8;
 }
 
-header{
-  margin-bottom: 30px;
+body {
+  font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  background-color: var(--bg-app);
+  color: var(--text-main);
 }
 
-.tag{
-  font-size: 14px;
-  font-weight: bold;
-
-}
-h1{
-  margin-bottom: 10px;
+.card {
+  background-color: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
 }
 
-.indicadores{
-  display: flex;
-  gap: 16px;
+.table thead th {
+  background-color: #f8fafc;
+  color: var(--text-muted-custom);
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border-bottom-width: 1px;
 }
 
-.indicadores article{
-  flex: 1;
-  padding: 20px;
-  background-color: white;
-  border: 1px solid #ddd;
-  border-radius: 8px;
-}
-
-.indicadores strong{
-  display: block;
-  font-size: 30px;
-}
-
-.indicadores span{
-  color: #555;
-}
-
-.flujo{
-  margin-top: 30px;
-  padding: 20px;
-  background-color: white;
-  border-radius: 8px;
+.avatar-circle {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background-color: #eff6ff;
+  color: var(--accent-primary);
+  font-weight: 700;
+  font-size: 0.9rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
