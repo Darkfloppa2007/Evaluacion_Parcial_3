@@ -1,84 +1,141 @@
 import { useEffect, useState } from "react";
+import { ofertasApi, postulacionesApi } from "../services/api";
+import { getToken } from "../services/auth";
+
+const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8080/api";
+
+const CARGOS_EXCEL_BASE = [
+  { id: "excel-1", cargo: "Líder Desarrollo Producción", familiaCargo: "Profesional A" },
+  { id: "excel-2", cargo: "Analista de Sistemas", familiaCargo: "Profesional B C" },
+  { id: "excel-3", cargo: "Coordinador servicios generales", familiaCargo: "Profesional B C" },
+  { id: "excel-4", cargo: "Gruero", familiaCargo: "Operario Calificado" },
+  { id: "excel-5", cargo: "Asistente Bodega Planta", familiaCargo: "Técnico B C" },
+  { id: "excel-6", cargo: "Operador Sala Control", familiaCargo: "Técnico B C" },
+  { id: "excel-7", cargo: "Tecnico Mantencion Senior", familiaCargo: "Técnico A" },
+  { id: "excel-8", cargo: "Supervisor Planta", familiaCargo: "Supervisor B" },
+  { id: "excel-9", cargo: "Jefe Area Piscicultura", familiaCargo: "Jefatura" },
+  { id: "excel-10", cargo: "Monitor Producción", familiaCargo: "Técnico B C" },
+  { id: "excel-11", cargo: "Jefe de SSO", familiaCargo: "Jefatura" }
+];
 
 const CANDIDATOS_INICIALES = [
-  {
-    id: 1,
-    nombre: "Ana Torres",
-    edad: 27,
-    rut: "19.842.310-5",
-    cargo: "Analista",
-    estado: "Pendiente",
-    correo: "ana.torres@correo.cl",
-    telefono: "+56 9 8412 3390",
-    ciudad: "Puerto Montt",
-    experiencia: "3 años en análisis de procesos y gestión de datos",
-    formacion: "Ingeniería en Administración de Empresas",
-    cvNombre: null,
-    cvTipo: null,
-    cvUrl: null
-  },
-  {
-    id: 2,
-    nombre: "Diego Soto",
-    edad: 34,
-    rut: "17.654.892-1",
-    cargo: "Supervisor",
-    estado: "En proceso",
-    correo: "diego.soto@correo.cl",
-    telefono: "+56 9 7320 1184",
-    ciudad: "Puerto Varas",
-    experiencia: "6 años liderando equipos operativos y control de turnos",
-    formacion: "Ingeniería Industrial",
-    cvNombre: null,
-    cvTipo: null,
-    cvUrl: null
-  },
-  {
-    id: 3,
-    nombre: "Camila Rojas",
-    edad: 25,
-    rut: "20.319.445-8",
-    cargo: "Operador",
-    estado: "Finalizada",
-    correo: "camila.rojas@correo.cl",
-    telefono: "+56 9 6198 4421",
-    ciudad: "Llanquihue",
-    experiencia: "2 años en operación logística y control de calidad",
-    formacion: "Técnico en Logística y Operaciones",
-    cvNombre: null,
-    cvTipo: null,
-    cvUrl: null
-  },
-  {
-    id: 4,
-    nombre: "Matías Paredes",
-    edad: 31,
-    rut: "18.490.112-K",
-    cargo: "Analista",
-    estado: "En proceso",
-    correo: "matias.paredes@correo.cl",
-    telefono: "+56 9 9123 7740",
-    ciudad: "Puerto Montt",
-    experiencia: "4 años en evaluación psicolaboral y selección",
-    formacion: "Psicología Laboral",
-    cvNombre: null,
-    cvTipo: null,
-    cvUrl: null
-  }
+ 
 ];
 
 const BADGE_ESTADO = {
   Pendiente: "bg-warning text-dark",
+  RECIBIDA: "bg-warning text-dark",
   "En proceso": "bg-primary",
-  Finalizada: "bg-success"
+  EN_EVALUACION: "bg-primary",
+  Finalizada: "bg-success",
+  FINALIZADA: "bg-success"
 };
+
+function mapearPostulacionACandidato(postulacion) {
+  const postulante = postulacion.postulante || {};
+  const oferta = postulacion.oferta || {};
+  const nombreArchivoCv =
+    postulacion.cvNombre ||
+    postulacion.nombreArchivoCv ||
+    (postulante.id ? `cv_postulante_${postulante.id}.pdf` : null);
+
+  return {
+    id: postulacion.id,
+    postulanteId: postulante.id ?? null,
+    ofertaId: oferta.id ?? null,
+    nombre: postulante.nombreCompleto || "Candidato sin nombre",
+    edad: postulante.edad || 29,
+    rut: postulante.rut || "—",
+    cargo: oferta.cargo || oferta.titulo || "Cargo por asignar",
+    estado: postulacion.estadoPostulacion || "Pendiente",
+    correo: postulante.correo || "sin.correo@acuachile.cl",
+    telefono: postulante.telefono || "+56 9 0000 0000",
+    ciudad: oferta.ubicacion || postulante.ciudad || "Puerto Montt",
+    experiencia:
+      postulante.experiencia ||
+      `Postulación registrada para ${oferta.cargo || "el cargo seleccionado"}.`,
+    formacion: postulante.formacion || oferta.familiaCargo || "Antecedentes en revisión",
+    cvNombre: nombreArchivoCv,
+    cvTipo: nombreArchivoCv?.toLowerCase().endsWith(".pdf")
+      ? "application/pdf"
+      : null,
+    cvUrl: null
+  };
+}
 
 function CandidatosPage() {
   const [candidatos, setCandidatos] = useState(CANDIDATOS_INICIALES);
+  const [ofertas, setOfertas] = useState([]);
   const [busqueda, setBusqueda] = useState("");
   const [seleccionadoId, setSeleccionadoId] = useState(null);
-  const [zoom, setZoom] = useState(0.65); // Empieza minimizado (65%)
+  const [zoom, setZoom] = useState(0.65);
   const [pantallaCompleta, setPantallaCompleta] = useState(false);
+
+  const [nuevoNombre, setNuevoNombre] = useState("");
+  const [nuevoCorreo, setNuevoCorreo] = useState("");
+  const [nuevoTelefono, setNuevoTelefono] = useState("+56 9 ");
+  const [cargoSeleccionado, setCargoSeleccionado] = useState("");
+  const [mensaje, setMensaje] = useState("");
+  const [error, setError] = useState("");
+  const [guardando, setGuardando] = useState(false);
+
+  const opcionesCargo = (() => {
+    const mapa = new Map();
+
+    (ofertas || []).forEach((o) => {
+      const nombre = (o.cargo || o.titulo || "").trim();
+      if (nombre) {
+        mapa.set(nombre.toLowerCase(), {
+          value: String(o.id),
+          label: `${nombre} — ${o.familiaCargo || ""}`
+        });
+      }
+    });
+
+    CARGOS_EXCEL_BASE.forEach((item) => {
+      const clave = item.cargo.toLowerCase();
+      if (!mapa.has(clave)) {
+        mapa.set(clave, {
+          value: `excel:${item.cargo}`,
+          label: `${item.cargo} — ${item.familiaCargo}`
+        });
+      }
+    });
+
+    return Array.from(mapa.values());
+  })();
+
+  const cargarDatosBackend = async () => {
+    setError("");
+    try {
+      const [dataPostulaciones, dataOfertas] = await Promise.all([
+        postulacionesApi.listarTodas(),
+        ofertasApi.listarTodas()
+      ]);
+
+      const ofertasSeguras = dataOfertas || [];
+      setOfertas(ofertasSeguras);
+
+      if (!cargoSeleccionado) {
+        if (ofertasSeguras.length > 0) {
+          setCargoSeleccionado(String(ofertasSeguras[0].id));
+        } else if (CARGOS_EXCEL_BASE.length > 0) {
+          setCargoSeleccionado(`excel:${CARGOS_EXCEL_BASE[0].cargo}`);
+        }
+      }
+
+      if (Array.isArray(dataPostulaciones) && dataPostulaciones.length > 0) {
+        const mapeados = dataPostulaciones.map(mapearPostulacionACandidato);
+        setCandidatos(mapeados);
+      }
+    } catch (err) {
+      console.warn("No se pudo sincronizar con backend:", err.message);
+    }
+  };
+
+  useEffect(() => {
+    cargarDatosBackend();
+  }, []);
 
   const candidatoActivo =
     candidatos.find((c) => c.id === seleccionadoId) || null;
@@ -88,13 +145,144 @@ function CandidatosPage() {
     setPantallaCompleta(false);
   }, [seleccionadoId]);
 
+  const resolverOfertaId = () => {
+    if (!cargoSeleccionado) return null;
+    if (/^\d+$/.test(String(cargoSeleccionado))) {
+      return Number(cargoSeleccionado);
+    }
+    if (String(cargoSeleccionado).startsWith("excel:")) {
+      const nombre = String(cargoSeleccionado).replace(/^excel:/, "").toLowerCase();
+      const match = (ofertas || []).find(
+        (o) => (o.cargo || o.titulo || "").trim().toLowerCase() === nombre
+      );
+      if (match) return Number(match.id);
+      return ofertas[0]?.id ? Number(ofertas[0].id) : null;
+    }
+    return null;
+  };
+
+  const handleCrearCandidato = async (e) => {
+    e.preventDefault();
+    setError("");
+    setMensaje("");
+
+    if (!nuevoNombre.trim() || !cargoSeleccionado) {
+      setError("Escribe el nombre del candidato y elige un cargo.");
+      return;
+    }
+
+    const nombreLimpio = nuevoNombre.trim();
+    const correoFinal =
+      nuevoCorreo.trim() ||
+      `${nombreLimpio.toLowerCase().replace(/[^a-z0-9]+/g, ".")}@correo.cl`;
+    const telefonoFinal = nuevoTelefono.trim() || "+56 9 0000 0000";
+
+    const opcionElegida = opcionesCargo.find((op) => op.value === cargoSeleccionado);
+    const nombreCargoTexto = opcionElegida
+      ? opcionElegida.label.split(" — ")[0]
+      : "Cargo seleccionado";
+
+    const ofertaIdEnvio = resolverOfertaId();
+
+    setGuardando(true);
+    try {
+      if (ofertaIdEnvio) {
+        const cvAuto = new File(
+          [`CV del candidato: ${nombreLimpio} — Cargo: ${nombreCargoTexto}`],
+          `cv_${nombreLimpio.toLowerCase().replace(/\s+/g, "_")}.pdf`,
+          { type: "application/pdf" }
+        );
+
+        await postulacionesApi.crearConCv({
+          ofertaId: ofertaIdEnvio,
+          nombreCompleto: nombreLimpio,
+          origen: "EXTERNA",
+          correo: correoFinal,
+          telefono: telefonoFinal,
+          archivoCv: cvAuto
+        });
+
+        await cargarDatosBackend();
+        setMensaje(`Candidato "${nombreLimpio}" guardado en la base de datos.`);
+      } else {
+        setCandidatos((prev) => [
+          {
+            id: `local-${Date.now()}`,
+            postulanteId: null,
+            ofertaId: null,
+            nombre: nombreLimpio,
+            edad: 30,
+            rut: "—",
+            cargo: nombreCargoTexto,
+            estado: "Pendiente",
+            correo: correoFinal,
+            telefono: telefonoFinal,
+            ciudad: "Puerto Montt",
+            experiencia: "Registro agregado desde vista de candidatos.",
+            formacion: "Antecedentes por validar",
+            cvNombre: null,
+            cvTipo: null,
+            cvUrl: null
+          },
+          ...prev
+        ]);
+        setMensaje(`Candidato "${nombreLimpio}" agregado en la vista.`);
+      }
+
+      setNuevoNombre("");
+      setNuevoCorreo("");
+    } catch (err) {
+      setError(err.message || "Error al registrar candidato.");
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const abrirCvDesdeBackend = async (candidato) => {
+    if (!candidato.postulanteId) return;
+    try {
+      const token = getToken();
+      const resp = await fetch(
+        `${BASE_URL}/postulaciones/postulantes/${candidato.postulanteId}/cv`,
+        {
+          headers: token ? { Authorization: `Bearer ${token}` } : {}
+        }
+      );
+      if (!resp.ok) throw new Error("No se pudo descargar el CV desde el servidor.");
+      const blob = await resp.blob();
+      const urlBlob = URL.createObjectURL(blob);
+
+      setCandidatos((prev) =>
+        prev.map((c) => {
+          if (c.id !== candidato.id) return c;
+          if (c.cvUrl) URL.revokeObjectURL(c.cvUrl);
+          return {
+            ...c,
+            cvUrl: urlBlob,
+            cvTipo: blob.type || "application/pdf",
+            cvNombre: c.cvNombre || `cv_${c.postulanteId}.pdf`
+          };
+        })
+      );
+    } catch (err) {
+      setError(err.message || "Error al cargar el archivo CV.");
+    }
+  };
+
+  const handleVerFichaYCv = async (candidato) => {
+    setSeleccionadoId(candidato.id);
+    if (!candidato.cvUrl && candidato.postulanteId) {
+      await abrirCvDesdeBackend(candidato);
+    }
+  };
+
   const filtrados = candidatos.filter(
     (c) =>
       c.nombre.toLowerCase().includes(busqueda.toLowerCase()) ||
       c.cargo.toLowerCase().includes(busqueda.toLowerCase())
   );
 
-  const handleSubirCV = (id, e) => {
+  const handleSubirCV = async (candidato, e) => {
     const archivo = e.target.files?.[0];
     if (!archivo) return;
 
@@ -102,7 +290,7 @@ function CandidatosPage() {
 
     setCandidatos((prev) =>
       prev.map((c) => {
-        if (c.id !== id) return c;
+        if (c.id !== candidato.id) return c;
         if (c.cvUrl) URL.revokeObjectURL(c.cvUrl);
         return {
           ...c,
@@ -113,6 +301,22 @@ function CandidatosPage() {
       })
     );
     setZoom(0.65);
+
+    if (candidato.ofertaId) {
+      try {
+        await postulacionesApi.crearConCv({
+          ofertaId: candidato.ofertaId,
+          nombreCompleto: candidato.nombre,
+          origen: "EXTERNA",
+          correo: candidato.correo,
+          telefono: candidato.telefono,
+          archivoCv: archivo
+        });
+        setMensaje(`CV "${archivo.name}" enviado al servidor.`);
+      } catch (err) {
+        setError(err.message || "No se pudo subir el CV al backend.");
+      }
+    }
   };
 
   const cambiarZoom = (delta) => {
@@ -139,7 +343,6 @@ function CandidatosPage() {
 
     return (
       <div className="border rounded bg-dark bg-opacity-10 p-2">
-        {/* Barra de controles de zoom */}
         <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 bg-white border rounded px-3 py-2 mb-2">
           <span className="small fw-semibold text-truncate">
             {candidato.cvNombre}
@@ -189,7 +392,6 @@ function CandidatosPage() {
           </div>
         </div>
 
-        {/* Contenedor minimizado con scroll y zoom */}
         <div
           className="overflow-auto bg-secondary bg-opacity-25 rounded d-flex justify-content-center align-items-start p-3"
           style={{ height: pantallaCompleta ? "75vh" : "340px" }}
@@ -226,10 +428,7 @@ function CandidatosPage() {
                   Vista previa directa no disponible para este formato
                 </p>
                 <p className="text-muted small mb-3">
-                  Los archivos Word (.doc/.docx) no se renderizan dentro del
-                  navegador sin un visor externo. Sube un <strong>PDF</strong> o{" "}
-                  <strong>imagen</strong> para hacer zoom aquí mismo, o abre el
-                  archivo:
+                  Sube un <strong>PDF</strong> o <strong>imagen</strong> para hacer zoom aquí mismo, o abre el archivo:
                 </p>
                 <a
                   href={candidato.cvUrl}
@@ -267,6 +466,84 @@ function CandidatosPage() {
           />
         </div>
       </div>
+
+      {error && <div className="alert alert-danger py-2">{error}</div>}
+      {mensaje && <div className="alert alert-success py-2">{mensaje}</div>}
+
+      <form onSubmit={handleCrearCandidato} className="card shadow-sm mb-4">
+        <div className="card-body">
+          <h2 className="h6 fw-bold mb-3">Registrar candidato y elegir cargo</h2>
+          <div className="row g-2 align-items-end">
+            <div className="col-12 col-md-3">
+              <label className="form-label small fw-semibold mb-1">
+                Nombre del candidato
+              </label>
+              <input
+                type="text"
+                className="form-control"
+                placeholder="Ej. Matías Carrasco"
+                value={nuevoNombre}
+                onChange={(e) => setNuevoNombre(e.target.value)}
+                required
+              />
+            </div>
+
+            <div className="col-12 col-md-4">
+              <label className="form-label small fw-semibold mb-1">
+                Cargo disponible
+              </label>
+              <select
+                className="form-select"
+                value={cargoSeleccionado}
+                onChange={(e) => setCargoSeleccionado(e.target.value)}
+                required
+              >
+                <option value="">Selecciona un cargo...</option>
+                {opcionesCargo.map((op) => (
+                  <option key={op.value} value={op.value}>
+                    {op.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="col-12 col-md-2">
+              <label className="form-label small fw-semibold mb-1">
+                Correo
+              </label>
+              <input
+                type="email"
+                className="form-control"
+                placeholder="correo@ejemplo.cl"
+                value={nuevoCorreo}
+                onChange={(e) => setNuevoCorreo(e.target.value)}
+              />
+            </div>
+
+            <div className="col-6 col-md-2">
+              <label className="form-label small fw-semibold mb-1">
+                Teléfono
+              </label>
+              <input
+                type="text"
+                className="form-control"
+                value={nuevoTelefono}
+                onChange={(e) => setNuevoTelefono(e.target.value)}
+              />
+            </div>
+
+            <div className="col-6 col-md-1 d-grid">
+              <button
+                type="submit"
+                className="btn btn-primary"
+                disabled={guardando}
+              >
+                {guardando ? "..." : "Agregar"}
+              </button>
+            </div>
+          </div>
+        </div>
+      </form>
 
       <div className="row g-3">
         {filtrados.map((candidato) => (
@@ -312,7 +589,7 @@ function CandidatosPage() {
                   <button
                     type="button"
                     className="btn btn-sm btn-primary"
-                    onClick={() => setSeleccionadoId(candidato.id)}
+                    onClick={() => handleVerFichaYCv(candidato)}
                   >
                     Ver ficha y CV
                   </button>
@@ -323,7 +600,7 @@ function CandidatosPage() {
                       type="file"
                       accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx"
                       hidden
-                      onChange={(e) => handleSubirCV(candidato.id, e)}
+                      onChange={(e) => handleSubirCV(candidato, e)}
                     />
                   </label>
                 </div>
@@ -388,7 +665,7 @@ function CandidatosPage() {
                           accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx"
                           hidden
                           onChange={(e) =>
-                            handleSubirCV(candidatoActivo.id, e)
+                            handleSubirCV(candidatoActivo, e)
                           }
                         />
                       </label>

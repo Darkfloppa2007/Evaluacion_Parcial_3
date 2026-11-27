@@ -2,10 +2,7 @@ import { describe, test, expect } from "vitest";
 import { validarSolicitud, filtrarSolicitudes, avanzarEstado } from "./Solicitudes";
 
 const solicitudes = [
-
-    {id: 1, candidato: "Ana Torres", estado: "Pendiente"},
-    {id: 2, candidato: "Diego Soto", estado: "Pendiente"},
-    {id: 3, candidato: "Camila Ruiz", estado: "Pendiente"}
+    
 ];
 
 describe("Test de Solicitudes", () => {
